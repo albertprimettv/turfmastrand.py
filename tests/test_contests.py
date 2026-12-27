@@ -29,6 +29,10 @@ class CandidatesTest(unittest.TestCase):
     def test_one_hole_is_used_twice(self):
         self.assertEqual(t.contest_candidates(self.rng, [7]), (7, 7))
 
+    def test_two_holes_are_both_used(self):
+        seen = {t.contest_candidates(self.rng, [3, 8]) for _ in range(100)}
+        self.assertEqual(seen, {(3, 8), (8, 3)})
+
     def test_every_ordered_pair_of_different_holes_is_possible(self):
         seen = {t.contest_candidates(self.rng, [3, 8, 12]) for _ in range(500)}
         self.assertEqual(seen, {(3, 8), (3, 12), (8, 3), (8, 12), (12, 3), (12, 8)})

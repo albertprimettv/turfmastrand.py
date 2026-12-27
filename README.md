@@ -3,9 +3,10 @@
 A randomizer for the Neo Turf Masters ROM. It shuffles the order of the holes and/or generates new pin locations for each hole, then writes a patched copy of the ROM.
 
 This is a Python 3.9+ port of the original C program,
-[StiNKzz/turfmastrand](https://github.com/StiNKzz/turfmastrand), with a scorecard fix: after
-shuffling, the scorecard shows the correct par for every hole, and totals are scored against the
-real par of each course.
+[StiNKzz/turfmastrand](https://github.com/StiNKzz/turfmastrand), with two additions. After
+shuffling, the scorecard shows the correct par for every hole, with totals scored against the
+real par of each course, and the closest to the pin and longest drive contests are moved to holes that
+suit them.
 
 Given the same ROM and seed, it makes the same random choices as the C program, so the hole order
 and pin positions are the same. The output differs in three ways: the title screen and watermark show
@@ -91,7 +92,7 @@ they would end up on unsuitable holes. With `--holes`, this program chooses new 
 
 Each course gets up to two possible holes for each contest, chosen by the seed. The game picks one of
 each at the start of a round, so a contest never appears twice in a round. If a course has no suitable
-hole for a contest, that contest is left out.
+hole for a contest, that contest is left out. Match play has no contests, as in the original game.
 
 With `--pins` alone, the original contests are unchanged.
 

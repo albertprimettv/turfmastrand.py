@@ -14,8 +14,11 @@ import turfmastrand  # noqa: E402  (needs ROOT on sys.path)
 ROM_PATH = os.environ.get("TURFMASTRAND_ROM", os.path.join(ROOT, "200-p1.p1"))
 SCRIPT = os.path.join(ROOT, "turfmastrand.py")
 
-# Edge seeds: zero, one, uint32 wraparound for both the +0x100000 and +0x200000 offsets.
-EDGE_SEEDS = ["0", "1", "ffffffff", "ffefffff", "fff00000", "ffe00000", "ffdfffff", "deadbeef"]
+# Edge seeds: zero, one, uint32 wraparound for the +0x100000, +0x200000 and +0x300000 offsets.
+EDGE_SEEDS = [
+    "0", "1", "ffffffff", "ffefffff", "fff00000", "ffe00000", "ffdfffff", "ffd00000",
+    "ffcfffff", "deadbeef",
+]
 
 
 def rom_available() -> bool:
