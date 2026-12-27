@@ -3,14 +3,16 @@
 A randomizer for the Neo Turf Masters ROM. It shuffles the order of the holes and/or generates new pin locations for each hole, then writes a patched copy of the ROM.
 
 This is a Python 3.9+ port of the original C program,
-[StiNKzz/turfmastrand](https://github.com/StiNKzz/turfmastrand), with a scorecard fix: after
-shuffling, the scorecard shows the correct par for every hole, and totals are scored against the
-real par of each course.
+[StiNKzz/turfmastrand](https://github.com/StiNKzz/turfmastrand), with two additions. After
+shuffling, the scorecard shows the correct par for every hole, with totals scored against the
+real par of each course, and the closest to the pin and longest drive contests are moved to holes that
+suit them.
 
 Given the same ROM and seed, it makes the same random choices as the C program, so the hole order
-and pin positions are the same. The output differs in two ways: the title screen and watermark show
-this program's version, and `--holes` also updates the pars on the scorecard and the par totals the
-game compares scores with (see [Scorecard pars](#scorecard-pars)).
+and pin positions are the same. The output differs in three ways: the title screen and watermark show
+this program's version, `--holes` also updates the pars on the scorecard and the par totals the
+game compares scores with (see [Scorecard pars](#scorecard-pars)), and `--holes` moves the contests
+to suitable holes (see [Contest holes](#contest-holes)).
 
 ## Requirements
 
@@ -37,7 +39,7 @@ used, so you can reproduce a result later:
 
 ```
 $ ./turfmastrand.py --p1 200-p1.p1 --out out.p1 --seed 1234 --holes --pins
-TurfMastRand.py v0.2
+TurfMastRand.py v0.3
 Seed: 00001234
 ```
 
@@ -80,6 +82,20 @@ Yellow is under par, white is par, and blue is over par:
 
 ![Two-player scorecards from the USA course: a shuffled ROM with the original pars, and the same ROM with matching pars](docs/scorecard-before-after.png)
 
+## Contest holes
+
+The game lists its closest to the pin and longest drive contests by hole number, so after shuffling
+they would end up on unsuitable holes. With `--holes`, this program chooses new ones:
+
+- **Closest to the pin** is only on par 3s.
+- **Longest drive** is only on par 5s, and par 4s of 425 yards or more.
+
+Each course gets up to two possible holes for each contest, chosen by the seed. The game picks one of
+each at the start of a round, so a contest never appears twice in a round. If a course has no suitable
+hole for a contest, that contest is left out. Match play has no contests, as in the original game.
+
+With `--pins` alone, the original contests are unchanged.
+
 ## Files
 
 - `turfmastrand.py`: the whole program, including a port of the PCG32 random number generator.
@@ -96,7 +112,7 @@ Run from the project root:
 python3.9 -B -m unittest discover -s tests -t .
 ```
 
-The suite has three parts:
+The suite has four parts:
 
 - **Unit tests** (`test_pcg.py`, `test_units.py`, `test_cli.py`) check the random number generator
   against values recorded from the C code, the helper functions, and the command line behaviour.
@@ -105,6 +121,8 @@ The suite has three parts:
   same seed always giving the same result. They need `200-p1.p1` in the project root, or the path
   in the `TURFMASTRAND_ROM` environment variable.
 - **Scorecard tests** (`test_scorecard.py`) check the par rows and par totals. Most of
+  them need the ROM too.
+- **Contest tests** (`test_contests.py`) check which holes the contests are on. Most of
   them need the ROM too.
 
 Tests that need a missing ROM are skipped, not failed.

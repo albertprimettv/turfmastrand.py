@@ -84,7 +84,7 @@ class Pcg32:
 # ---------------------------------------------------------------------------
 
 VERSION_MAJOR = 0
-VERSION_MINOR = 2
+VERSION_MINOR = 3
 
 EXPECTED_SHA1 = "e7ef87e1de21d2bb17ef17bb08657e92363f0e9a"
 
@@ -187,6 +187,25 @@ PAR_CALLS = {
     # the score to par stored in the high score table
     0x5A: (0x173DDE,),
 }
+
+# The yardage of each hole, in the preview yard ranges: three ASCII characters, padded with a
+# leading space, in course order.
+HOLE_YARDS_OFFSETS = (0x17A9E0, 0x17AA16, 0x17AA4C, 0x17AA82)
+
+# Each round the game picks one of four 8-byte masks at random. Bytes 0-3 of a mask select
+# entries from the course's row, and bytes 4-7 can add a third contest. They are zero here,
+# so there never is one.
+CONTEST_MASKS_OFFSET = 0x15AB1E
+CONTEST_MASKS = bytes.fromhex(
+    "FFFF000000000000"  # drive A, pin A
+    "0000FFFF00000000"  # drive B, pin B
+    "FF0000FF00000000"  # drive A, pin B
+    "00FFFF0000000000"  # pin A, drive B
+)
+# Four signed bytes per course, in course order: {drive A, -pin A, drive B, -pin B}.
+# +n is a longest drive on hole n and -n is a closest to the pin on hole n. 0 is skipped,
+# which leaves a contest out of a course with no suitable hole.
+CONTEST_HOLES_OFFSET = 0x15AB3E
 
 MASK32 = 0xFFFFFFFF
 
@@ -346,7 +365,7 @@ def randomize_holes(rng: Pcg32, data: bytearray) -> None:
     # preview graphic pointers
     shuffle(old_to_new, data, (0x17A74C, 0x17A794, 0x17A7DC, 0x17A824), 4, 4)
     # preview yard ranges
-    shuffle(old_to_new, data, (0x17A9E0, 0x17AA16, 0x17AA4C, 0x17AA82), 3, 3)
+    shuffle(old_to_new, data, HOLE_YARDS_OFFSETS, 3, 3)
 
     # holes using alternate wind meter hud location
     reindex16(old_to_new, data, 0x155622, 1, 0x0000)
@@ -384,6 +403,49 @@ def scorecard_par_frame(pars: Sequence[int], total: int) -> bytes:
 def course_pars(data: bytearray, hole_info_offset: int) -> List[int]:
     return [data[read_pointer(data, hole_info_offset + hole * HOLE_INFO_STRIDE) + 1]
             for hole in range(HOLES_PER_COURSE)]
+
+
+# A par 4 counts as a longest drive hole from this many yards.
+LONGEST_DRIVE_PAR4_YARDS = 425
+
+
+def contest_holes(pars: Sequence[int], yards: Sequence[int]) -> Tuple[List[int], List[int]]:
+    """Return the 1-based holes eligible for longest drive and for closest to the pin."""
+    longest_drive: List[int] = []
+    closest: List[int] = []
+    for index, (par, distance) in enumerate(zip(pars, yards)):
+        hole = index + 1
+        if par == 3:
+            closest.append(hole)
+        elif par == 5 or (par == 4 and distance >= LONGEST_DRIVE_PAR4_YARDS):
+            longest_drive.append(hole)
+    return longest_drive, closest
+
+
+def contest_candidates(rng: Pcg32, holes: Sequence[int]) -> Tuple[int, int]:
+    """Choose two different holes; repeat the only one, or return zeros if there are none."""
+    if len(holes) < 2:
+        hole = holes[0] if holes else 0
+        return hole, hole
+    first = rng.boundedrand(len(holes))
+    second = rng.boundedrand(len(holes) - 1)
+    return holes[first], holes[second + (second >= first)]
+
+
+def course_yards(data: bytearray, yards_offset: int) -> List[int]:
+    return [int(data[yards_offset + 3 * hole:][:3]) for hole in range(HOLES_PER_COURSE)]
+
+
+def patch_contests(rng: Pcg32, data: bytearray) -> None:
+    """Put the contests on holes that suit them, with up to two candidates each."""
+    data[CONTEST_MASKS_OFFSET:CONTEST_MASKS_OFFSET + len(CONTEST_MASKS)] = CONTEST_MASKS
+    for course, (hole_info_offset, yards_offset) in enumerate(zip(HOLE_INFO_OFFSETS, HOLE_YARDS_OFFSETS)):
+        pars = course_pars(data, hole_info_offset)
+        longest_drive, closest = contest_holes(pars, course_yards(data, yards_offset))
+        # The order of these draws is part of the output: the longest drive comes first.
+        drive_a, drive_b = contest_candidates(rng, longest_drive)
+        pin_a, pin_b = contest_candidates(rng, closest)
+        struct.pack_into(">4b", data, CONTEST_HOLES_OFFSET + 4 * course, drive_a, -pin_a, drive_b, -pin_b)
 
 
 def patch_scorecard(data: bytearray) -> None:
@@ -434,6 +496,8 @@ def randomize(data: bytearray, seed: int, holes: bool, pins: bool) -> None:
         randomize_holes(rng, data)
         patch_scorecard(data)
         patch_par_totals(data)
+        rng.srandom((seed + 0x300000) & MASK32, DEFAULT_INC)
+        patch_contests(rng, data)
     if pins:
         rng.srandom((seed + 0x200000) & MASK32, DEFAULT_INC)
         for offset in HOLE_INFO_OFFSETS:
