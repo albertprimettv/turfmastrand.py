@@ -27,7 +27,7 @@ class OutputTest(unittest.TestCase):
     def test_banner_and_watermark(self):
         seed = 0xABCDEF01
         out = randomized(seed, ["--pins"])
-        title = b"TurfMastRand.PY v0.2 0xABCDEF01"
+        title = b"TurfMastRand.PY v0.3 0xABCDEF01"
         # The watermark is written after the final byte swap, so it's plain ASCII.
         self.assertEqual(out[0xFFFC0:0x100000], title.ljust(64, b"\0"))
         # The banner is stored byte-swapped, with the 0xFE terminator.
